@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { createStage } from './stage.js';
 import { Player } from './player.js';
-import { Spoon } from './spoon.js';
+import { Spoon, spoonGeometry } from './spoon.js';
 import { SpoonAI } from './spoonAI.js';
 import { SpoonHitbox } from './collision.js';
 import { ui } from './ui.js';
@@ -11,6 +11,7 @@ import { Finale } from './finale.js';
 import { Sound } from './sound.js';
 import { Crumbs } from './crumbs.js';
 import { Quality } from './quality.js';
+import { dropShadow, thin } from './flat.js';
 import { shareText, shareUrl } from './share.js';
 
 const K = CFG.camera, HURT = CFG.hurt;
@@ -49,8 +50,19 @@ export class Game {
     // スプーン1本ぶんの組。2本目は途中から on になる
     const unit = (spoon, ai, hitbox, on) => ({ spoon, ai, hitbox, on, heard: '', wave: 0 });
     this.units = [unit(this.spoon, this.ai, this.hitbox, true), unit(gold, new SpoonAI(gold, home, true), new SpoonHitbox(), false)];
-    if (slow) this.scene.traverse(({ material: m }) => { if (m?.clearcoat) m.clearcoat = 0; }); // つやの二度塗りを省く
+    if (slow) this.lighten([this.spoon, gold]);
     this.toTitle();
+  }
+  // CPUだけで描く時：つやの二度塗りを省き、形を間引き、影は軽い方法で出す
+  lighten(spoons) {
+    this.scene.traverse(({ material: m }) => { if (m?.clearcoat) m.clearcoat = 0; });
+    const { sun } = this.scene.userData, rough = spoonGeometry(20, 3, 4, 6);
+    for (const s of spoons) dropShadow(s.body, sun, rough);
+    for (const m of [...this.player.mesh.children]) {
+      const geo = m.geometry;
+      m.geometry = thin(geo, m.material === this.caramel.material ? 1 : 2, 2); // カラメルの垂れは細いので、横は間引かない
+      dropShadow(m, sun, thin(geo, 4, 6));
+    }
   }
   toTitle() {
     this.state = 'title';
@@ -60,12 +72,12 @@ export class Game {
     this.spoon.mesh.position.set(3, 1.5, -1);
     this.units[1].spoon.mesh.visible = false;
     ui.showHud(false);
-    ui.show('プリンの尊厳', `食べられるくらいなら、揺れてでも逃げてやる。\n${CFG.goal}秒逃げ切ればクリア！\n移動：WASD／矢印　ジャンプ：Space　一時停止：Esc　消音：M\nスマホ：左半分をドラッグで移動、右半分タップでジャンプ${this.slowView ? '\n※ブラウザの「グラフィック アクセラレーション」がオフのため、簡単な表示で動かします。オンにすると軽くなります' : ''}`, 'START');
+    ui.show('プリンの尊厳', `食べられるくらいなら、揺れてでも逃げてやる。\n${CFG.goal}秒逃げ切ればクリア！\n移動：WASD／矢印　ジャンプ：Space　一時停止：Esc　消音：M\nスマホ：左半分をドラッグで移動、右半分タップでジャンプ${this.slowView ? '\n※ブラウザの「グラフィック アクセラレーション」がオフのため、簡単な表示で動かします。オンにすると、もっと軽くなめらかになります' : ''}`, 'START');
   }
   start() {
     this.sound.cut();
     ui.clearFx();
-    this.quality.clear(CFG.quality.warm);
+    this.quality.begin();
     this.lean = this.notice = 0;
     this.hudKey = '';
     this.finale.reset();

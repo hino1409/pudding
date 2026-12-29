@@ -14,26 +14,30 @@ const clipToPlate = mat => {
   };
 };
 
+// around,down：ボウルの細かさ　tube：縁の太さ方向　side：柄の周り。3つの部品を1つの形にまとめ、描く回数を減らす
+export function spoonGeometry(around, down, tube, side) {
+  const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, around, down, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2));
+  bowl.scale.set(1.15, 0.5, 1.5);
+  bowl.position.y = 0.5;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, tube, around * 1.2));
+  rim.rotation.x = Math.PI / 2;
+  rim.scale.set(1.15, 1.5, 1);
+  rim.position.y = 0.5;
+  const from = new THREE.Vector3(0, 0.5, -1.45), to = new THREE.Vector3(0, 3, -6.5);
+  const dir = to.clone().sub(from);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.14, dir.length(), side));
+  handle.position.copy(from).add(to).multiplyScalar(0.5);
+  handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return mergeGeometries([bowl, rim, handle].map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix); }));
+}
+
 export class Spoon {
   // lift：2本の予告が重なってもちらつかないよう、表示の高さを少し変える
   constructor(scene, color = 0xe8e8ee, lift = 0) {
     this.floor = 0.03 + lift;
     const silver = new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: 0.14, side: THREE.DoubleSide });
     this.mesh = new THREE.Group();
-    const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), silver);
-    bowl.scale.set(1.15, 0.5, 1.5);
-    bowl.position.y = 0.5;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 48), silver);
-    rim.rotation.x = Math.PI / 2;
-    rim.scale.set(1.15, 1.5, 1);
-    rim.position.y = 0.5;
-    const from = new THREE.Vector3(0, 0.5, -1.45), to = new THREE.Vector3(0, 3, -6.5);
-    const dir = to.clone().sub(from);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.14, dir.length(), 16), silver);
-    handle.position.copy(from).add(to).multiplyScalar(0.5);
-    handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    // 3つの部品を1つの形にまとめ、描く回数を減らす
-    this.body = new THREE.Mesh(mergeGeometries([bowl, rim, handle].map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix); })), silver);
+    this.body = new THREE.Mesh(spoonGeometry(40, 16, 8, 16), silver);
     this.body.castShadow = true;
     this.mesh.add(this.body);
     this.tilt(0);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Game } from './game.js';
 
-// 背景が透けない設定にして、画面に重ねる手間を省く。CPUだけで描く環境（グラフィックの加速がオフ）では、輪郭の処理を省いた軽い設定にする
+// 背景が透けない設定にして、画面に重ねる手間を省く。CPUだけで描く環境（グラフィックの加速がオフ）では、負荷の大きい輪郭の処理を省く
 const view = document.createElement('canvas');
 const open = o => view.getContext('webgl2', { alpha: false, stencil: false, powerPreference: 'high-performance', ...o });
 const fast = open({ antialias: true, failIfMajorPerformanceCaveat: true }), slow = !fast;
