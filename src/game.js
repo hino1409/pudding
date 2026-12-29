@@ -23,11 +23,15 @@ const pan = x => x / CFG.plateRadius * 0.6;
 const RANKS = [[15000, '永遠の尊厳'], [10000, 'カラメルの覇者'], [6000, '不屈のプリン'], [3000, 'ぷるぷる初心者'], [0, '生まれたてプリン']];
 
 export class Game {
-  constructor(renderer) {
+  // slow：CPUだけで描いている（グラフィックの加速がオフ）
+  constructor(renderer, slow = false) {
     this.renderer = renderer;
+    this.slowView = slow;
+    this.wake = () => {}; // 止めていた描画を再開する（main.js が決める）
     this.sound = new Sound();
-    this.scene = createStage(renderer);
-    this.quality = new Quality(renderer);
+    this.scene = createStage(renderer, slow);
+    renderer.shadowMap.autoUpdate = false; // 影は render で2回に1回だけ描く
+    this.quality = new Quality(renderer, slow);
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     this.focus = new THREE.Vector3();
     this.goal = new THREE.Vector3();
@@ -45,6 +49,7 @@ export class Game {
     // スプーン1本ぶんの組。2本目は途中から on になる
     const unit = (spoon, ai, hitbox, on) => ({ spoon, ai, hitbox, on, heard: '', wave: 0 });
     this.units = [unit(this.spoon, this.ai, this.hitbox, true), unit(gold, new SpoonAI(gold, home, true), new SpoonHitbox(), false)];
+    if (slow) this.scene.traverse(({ material: m }) => { if (m?.clearcoat) m.clearcoat = 0; }); // つやの二度塗りを省く
     this.toTitle();
   }
   toTitle() {
@@ -55,13 +60,14 @@ export class Game {
     this.spoon.mesh.position.set(3, 1.5, -1);
     this.units[1].spoon.mesh.visible = false;
     ui.showHud(false);
-    ui.show('プリンの尊厳', `食べられるくらいなら、揺れてでも逃げてやる。\n${CFG.goal}秒逃げ切ればクリア！\n移動：WASD／矢印　ジャンプ：Space　一時停止：Esc　消音：M\nスマホ：左半分をドラッグで移動、右半分タップでジャンプ`, 'START');
+    ui.show('プリンの尊厳', `食べられるくらいなら、揺れてでも逃げてやる。\n${CFG.goal}秒逃げ切ればクリア！\n移動：WASD／矢印　ジャンプ：Space　一時停止：Esc　消音：M\nスマホ：左半分をドラッグで移動、右半分タップでジャンプ${this.slowView ? '\n※ブラウザの「グラフィック アクセラレーション」がオフのため、簡単な表示で動かします。オンにすると軽くなります' : ''}`, 'START');
   }
   start() {
     this.sound.cut();
     ui.clearFx();
     this.quality.clear(CFG.quality.warm);
     this.lean = this.notice = 0;
+    this.hudKey = '';
     this.finale.reset();
     this.caramel.reset();
     this.crumbs.reset();
@@ -84,6 +90,7 @@ export class Game {
   }
   // START、RETRY、再開を兼ねる
   action() {
+    this.wake();
     const ready = this.sound.unlock();
     if (this.state === 'paused') { this.state = 'playing'; ui.hide(); }
     else { this.start(); ready.then(() => this.sound.play('start')); }
@@ -284,7 +291,13 @@ export class Game {
     this.caramel.flush();
     this.crumbs.flush();
     this.player.glow(dt);
-    if (this.state !== 'title') ui.hud(this.player.hp, this.time, this.score, this.player.hp ? CFG.stages[this.player.dmg.stage].name : '崩壊');
+    if (this.state !== 'title') {
+      const { hp, dmg } = this.player, key = `${hp} ${dmg.stage} ${this.dodges} ${this.time.toFixed(1)}`;
+      if (key !== this.hudKey) { // 文字の書き換えは画面全体の更新を招くので、変わった時だけ
+        this.hudKey = key;
+        ui.hud(hp, this.time, this.score, hp ? CFG.stages[dmg.stage].name : '崩壊');
+      }
+    }
     const p = this.player.pos, won = this.state === 'clearing' || this.state === 'clear';
     const final = won || this.state === 'collapsing', c = final && !won ? this.finale.center : p;
     this.zoom += ((final ? 0.75 : 1) - this.zoom) * (1 - Math.exp(-3 * dt));
@@ -298,6 +311,7 @@ export class Game {
     const s = !CALM && (this.state === 'playing' || final) ? this.shake * 0.8 : 0;
     this.camera.position.set(this.focus.x + (Math.random() - 0.5) * s, K.y * d, this.focus.z + K.z * d + (Math.random() - 0.5) * s);
     this.camera.lookAt(this.focus);
+    if (this.shade = !this.shade) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.scene, this.camera);
   }
 }

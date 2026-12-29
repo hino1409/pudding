@@ -60,6 +60,7 @@ export class Crumbs {
       this.mesh.setMatrixAt(n++, o.matrix);
     }
     this.mesh.count = n;
+    this.mesh.visible = n > 0;
     if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

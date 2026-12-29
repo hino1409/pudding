@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CFG } from './config.js';
 
-export function createStage(renderer) {
+// slow：CPUだけで描く環境。画面の大半を占める机と皿を、反射のない簡単な塗りにする
+export function createStage(renderer, slow = false) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x3a2318);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -26,7 +27,7 @@ export function createStage(renderer) {
   }
   const wood = new THREE.CanvasTexture(c);
   wood.colorSpace = THREE.SRGBColorSpace;
-  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.6 }));
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), slow ? new THREE.MeshBasicMaterial({ map: wood, color: new THREE.Color(1.7, 1.6, 1.6) }) : new THREE.MeshStandardMaterial({ map: wood, roughness: 0.6 }));
   table.rotation.x = -Math.PI / 2;
   table.position.y = -0.31;
   table.receiveShadow = true;
@@ -35,7 +36,7 @@ export function createStage(renderer) {
   const profile = [[0, -0.3], [R - 1, -0.3], [R + 0.6, 0.1], [R + 0.8, 0.35], [R + 0.55, 0.4], [R + 0.1, 0.08], [R - 0.2, 0], [0, 0]];
   const plate = new THREE.Mesh(
     new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 96),
-    new THREE.MeshPhysicalMaterial({ color: 0xf4f1ec, roughness: 0.25, clearcoat: 0.6 }));
+    slow ? new THREE.MeshLambertMaterial({ color: 0xb9c4d6, emissive: 0xb4bccb }) : new THREE.MeshPhysicalMaterial({ color: 0xf4f1ec, roughness: 0.25, clearcoat: 0.6 }));
   plate.receiveShadow = true;
   // 手前の物から先に描き、隠れて見えない机や皿を塗る手間を省く
   plate.renderOrder = 1;

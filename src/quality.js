@@ -4,10 +4,13 @@ const Q = CFG.quality;
 
 // 動きが間に合わない時だけ、描く細かさを自動で下げる。ゲームの速さや判定は変えない
 export class Quality {
-  constructor(renderer) {
+  // slow：CPUだけで描いている。最初から一番粗く、影なし、1秒30回にする
+  constructor(renderer, slow = false) {
     this.renderer = renderer;
+    this.fps = slow ? 30 : Number(new URLSearchParams(location.search).get('fps')) === 30 ? 30 : Q.fps;
     this.cap = matchMedia('(pointer: coarse)').matches ? Q.touchRatio : Q.maxRatio;
-    this.level = 0; this.done = false;
+    this.level = slow ? Q.levels.length - 1 : 0; this.done = slow;
+    if (slow) renderer.shadowMap.enabled = false;
     this.clear(Q.warm);
   }
   clear(skip = 10) { this.skip = skip; this.n = this.sum = 0; }
@@ -30,7 +33,7 @@ export class Quality {
     if (++this.n < Q.frames) return;
     const mean = this.sum / this.n;
     this.clear(0);
-    if (mean < Q.slow) return;
+    if (mean < Q.slow * 60 / this.fps) return;
     this.first ??= mean;
     if (this.level < Q.levels.length - 1) this.setLevel(this.level + 1);
     else {

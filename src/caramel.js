@@ -39,7 +39,10 @@ export class CaramelField {
           const float e = ${(1 / N).toFixed(8)};
           vec2 g = vec2(surface(vField + vec2(e, 0.0)) - surface(vField - vec2(e, 0.0)),
                         surface(vField + vec2(0.0, e)) - surface(vField - vec2(0.0, e))) / ${(2 * CELL).toFixed(6)};
-          normal = clearcoatNormal = normalize((viewMatrix * vec4(-g.x, 1.0, -g.y, 0.0)).xyz);`);
+          normal = normalize((viewMatrix * vec4(-g.x, 1.0, -g.y, 0.0)).xyz);
+          #ifdef USE_CLEARCOAT
+            clearcoatNormal = normal;
+          #endif`);
     };
     this.pool = new THREE.Mesh(new THREE.CircleGeometry(EDGE, 96), mat);
     this.pool.rotation.x = -Math.PI / 2;
@@ -128,6 +131,7 @@ export class CaramelField {
       this.mesh.setMatrixAt(n++, this.m.makeScale(r, r * k, r).setPosition(x, y, z));
     }
     this.mesh.count = n;
+    this.mesh.visible = n > 0;
     if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

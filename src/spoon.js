@@ -1,5 +1,6 @@
 import { CFG } from './config.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WAVE_LIMIT } from './collision.js';
 
 const BLUE = 0x1a9dff, ORANGE = 0xff9500, RIM = CFG.plateRadius - 0.25, ROWS = 24;
@@ -31,9 +32,9 @@ export class Spoon {
     const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.14, dir.length(), 16), silver);
     handle.position.copy(from).add(to).multiplyScalar(0.5);
     handle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    for (const m of [bowl, rim, handle]) m.castShadow = true;
-    this.body = new THREE.Group();
-    this.body.add(bowl, rim, handle);
+    // 3つの部品を1つの形にまとめ、描く回数を減らす
+    this.body = new THREE.Mesh(mergeGeometries([bowl, rim, handle].map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix); })), silver);
+    this.body.castShadow = true;
     this.mesh.add(this.body);
     this.tilt(0);
 

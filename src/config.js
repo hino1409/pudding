@@ -78,8 +78,9 @@ export const CFG = {
       strike_scoop: 2, strike_feint: 1.6, strike_slam: 0.8, dodge: 1.7, start: 1.3, over: 1.6, clear: 1.3, wobble: 0.8 },
   },
   // 描画の軽さ。maxRatio,touchRatio：高精細な画面で描く細かさの上限（PC、スマホ）　maxPixels：描く点の数の目安
-  // slow：1コマの平均がこの秒数を超えたら、levels の次の細かさへ下げる　frames：平均をとるコマ数　warm：開始直後に数えないコマ数
-  quality: { maxRatio: 2, touchRatio: 1.5, maxPixels: 2.3e6, levels: [1, 0.8, 0.65, 0.5], slow: 0.0215, frames: 60, warm: 30 },
+  // fps：1秒に描く回数（動きと判定は常に60回。30にするとCPUの負荷が下がり、動きは粗くなる。?fps=30 でも試せる）
+  // slow：60回描く時、1コマの平均がこの秒数を超えたら、levels の次の細かさへ下げる　frames：平均をとるコマ数　warm：開始直後に数えないコマ数
+  quality: { maxRatio: 2, touchRatio: 1.5, maxPixels: 2.3e6, levels: [1, 0.8, 0.65, 0.5], fps: 60, slow: 0.0215, frames: 60, warm: 30 },
   // X共有。url：投稿文に付けるアドレス。空なら、ネットに公開している時だけそのページのアドレスが付く　tag：ハッシュタグ
   share: { url: '', tag: 'プリンの尊厳' },
   win: { hop: 2, end: 2.8 }, // クリアの演出。hop：跳ねて喜ぶ秒数　end：結果を出す秒数

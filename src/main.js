@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Game } from './game.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// 背景が透けない設定にして、画面に重ねる手間を省く。CPUだけで描く環境（グラフィックの加速がオフ）では、輪郭の処理を省いた軽い設定にする
+const view = document.createElement('canvas');
+const open = o => view.getContext('webgl2', { alpha: false, stencil: false, powerPreference: 'high-performance', ...o });
+const fast = open({ antialias: true, failIfMajorPerformanceCaveat: true }), slow = !fast;
+const renderer = new THREE.WebGLRenderer({ canvas: view, context: fast || open({ antialias: false }) || undefined });
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
-const game = new Game(renderer);
+const game = new Game(renderer, slow);
 
 const keys = new Set();
 // 開始直後の説明を、最後に使った操作の方法に合わせる
@@ -87,8 +91,10 @@ if (new URLSearchParams(location.search).has('debug')) {
 // 最初の画面が出てから音を準備する。失敗しても、STARTを押した時にもう一度試す
 setTimeout(() => { try { game.sound.prepare(); } catch { /* 後で試す */ } }, 150);
 
-let last = performance.now(), acc = 0, shown = 0;
-renderer.setAnimationLoop(now => {
+// 動きのない画面では描画を止め、CPUを休ませる。数字は、その場面になってから描き続ける秒数
+const REST = { title: 1.5, paused: 0.1, over: 8, clear: 8 };
+let last = 0, acc = 0, shown = 0, still = 0, scene = '', awake = false;
+const loop = now => {
   let dt = Math.min(0.1, Math.max(0, now - last) / 1000);
   last = now;
   // 約60Hzの画面では必ず1コマに1歩進める。わずかなずれがたまって、時々2歩進むかくつきを防ぐ
@@ -96,12 +102,28 @@ renderer.setAnimationLoop(now => {
   acc += dt;
   shown += dt;
   if (acc < CFG.step - 1e-9) return; // 120Hzなどの画面で、同じ場面を2度描かない
-  if (game.state === 'playing') game.quality.frame(shown);
   while (acc >= CFG.step - 1e-9) {
     game.update(CFG.step, readInput());
     jump = false;
     acc -= CFG.step;
   }
+  if (shown < 1 / game.quality.fps - 0.003) return;
+  if (game.state === 'playing') game.quality.frame(shown);
   game.render(shown);
+  if (game.state !== scene) { scene = game.state; still = 0; }
+  still += shown;
   shown = 0;
-});
+  if (still > (REST[scene] ?? Infinity)) { awake = false; renderer.setAnimationLoop(null); }
+};
+const wake = () => {
+  still = 0;
+  if (awake) return;
+  awake = true;
+  last = performance.now();
+  renderer.setAnimationLoop(loop);
+};
+game.wake = wake;
+addEventListener('resize', wake);
+document.addEventListener('visibilitychange', wake);
+canvas.addEventListener('webglcontextrestored', wake);
+wake();
