@@ -89,7 +89,7 @@ export class PuddingDamage {
       const v = (n.flow + this.surge * 0.12 + down * 0.35) * d.rate * dt;
       if (d.len < max) { const s = Math.min(v, max - d.len); d.len += s; flowed += s; }
     }
-    if (moved > 1e-5) this.changed = true;
+    if (moved > 1e-4) this.changed = true;
     if (flowed > 1e-6) this.wet = true;
 
     const rate = goal.drops * (1 + this.surge);
@@ -155,6 +155,8 @@ export class PuddingDamage {
   // 変化があったときだけ静止形を作り直す。作り直したら true
   rebuild() {
     if (!this.changed && !this.wet) return false;
+    // カラメルが垂れるだけの時はゆっくりなので、2回に1回だけ作り直す
+    if (!this.changed && (this.turn = !this.turn)) return false;
     if (this.wet) this.pour();
     for (const part of this.changed ? [this.custard, this.caramel] : [this.caramel]) {
       const { base, rest } = part;

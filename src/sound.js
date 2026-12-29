@@ -173,11 +173,17 @@ export class Sound {
     clip.curve = CLIP;
     limit.connect(level).connect(clip).connect(this.master).connect(ctx.destination);
   }
+  // 音の装置の準備。0.5秒ほど画面が止まることがあるので、スタート画面のうちに済ませる（ここではまだ鳴らせない）
+  prepare() {
+    if (this.ctx) return;
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C) this.build(new C());
+  }
   // ブラウザの決まりで、ボタンやキーの操作から呼ばないと音が出ない。失敗してもゲームは続ける
   async unlock() {
     try {
-      if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.build(new C()); }
-      if (this.ctx.state !== 'running') await this.ctx.resume();
+      this.prepare();
+      if (this.ctx && this.ctx.state !== 'running') await this.ctx.resume();
     } catch (e) { console.warn('効果音を使えません', e); }
   }
   // 一時停止。鳴りかけの音も止まり、再開すると続きから鳴る

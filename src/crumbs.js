@@ -48,14 +48,18 @@ export class Crumbs {
     }
   }
   flush() {
-    this.items.forEach((c, i) => {
-      const r = c.t > 0 ? c.r * Math.min(1, c.t / 0.5) : 0, { o } = this;
+    const { o } = this;
+    let n = 0; // 見えているかけらだけを描く
+    for (const c of this.items) {
+      if (c.t <= 0) continue;
+      const r = c.r * Math.min(1, c.t / 0.5);
       o.position.set(c.x, c.y, c.z);
       o.rotation.set(c.flat < 1 ? 0 : c.a, c.a, 0);
       o.scale.set(r, r * c.flat, r);
       o.updateMatrix();
-      this.mesh.setMatrixAt(i, o.matrix);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
+      this.mesh.setMatrixAt(n++, o.matrix);
+    }
+    this.mesh.count = n;
+    if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

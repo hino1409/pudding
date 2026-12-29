@@ -10,6 +10,7 @@ import { CaramelField } from './caramel.js';
 import { Finale } from './finale.js';
 import { Sound } from './sound.js';
 import { Crumbs } from './crumbs.js';
+import { Quality } from './quality.js';
 import { shareText, shareUrl } from './share.js';
 
 const K = CFG.camera, HURT = CFG.hurt;
@@ -26,6 +27,7 @@ export class Game {
     this.renderer = renderer;
     this.sound = new Sound();
     this.scene = createStage(renderer);
+    this.quality = new Quality(renderer);
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     this.focus = new THREE.Vector3();
     this.goal = new THREE.Vector3();
@@ -58,6 +60,7 @@ export class Game {
   start() {
     this.sound.cut();
     ui.clearFx();
+    this.quality.clear(CFG.quality.warm);
     this.lean = this.notice = 0;
     this.finale.reset();
     this.caramel.reset();
@@ -271,6 +274,7 @@ export class Game {
     while (p.hp > hp) p.damage(Math.min(CFG.spoon.damage, p.hp - hp), Math.sin(a), Math.cos(a));
   }
   resize(w, h) {
+    this.quality.resize(w, h);
     this.renderer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();

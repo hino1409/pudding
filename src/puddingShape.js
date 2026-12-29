@@ -69,14 +69,34 @@ export function caramelGeometry() { // 形は puddingDamage が毎回決める
   return new THREE.LatheGeometry(pts, CARAMEL_SEG);
 }
 
-// 法線を作り直し、継ぎ目と中心の点をなめらかにする
+// 法線を作り直す。結果は Three.js の computeVertexNormals と同じで、格子状の並びを直接たどるぶん速い（毎コマ呼ぶ）
 export function smoothNormals(geo) {
-  geo.computeVertexNormals();
-  const n = geo.parameters.points.length, seg = geo.parameters.segments, a = geo.attributes.normal.array;
+  const n = geo.parameters.points.length, seg = geo.parameters.segments, col = n * 3;
+  const p = geo.attributes.position.array, a = geo.attributes.normal.array;
+  a.fill(0);
+  for (let i = 0; i < seg; i++) for (let j = 0; j < n - 1; j++) {
+    const A = i * col + j * 3, B = A + col, C = B + 3, D = A + 3; // 四角1つ＝三角形 ABD と CDB
+    const bx = p[B], by = p[B + 1], bz = p[B + 2], dx = p[D], dy = p[D + 1], dz = p[D + 2];
+    const ex = dx - bx, ey = dy - by, ez = dz - bz;
+    let ux = p[A] - bx, uy = p[A + 1] - by, uz = p[A + 2] - bz;
+    const x = ey * uz - ez * uy, y = ez * ux - ex * uz, z = ex * uy - ey * ux;
+    ux = p[C] - dx; uy = p[C + 1] - dy; uz = p[C + 2] - dz;
+    const X = ez * uy - ey * uz, Y = ex * uz - ez * ux, Z = ey * ux - ex * uy;
+    a[A] += x; a[A + 1] += y; a[A + 2] += z;
+    a[C] += X; a[C + 1] += Y; a[C + 2] += Z;
+    a[B] += x + X; a[B + 1] += y + Y; a[B + 2] += z + Z;
+    a[D] += x + X; a[D + 1] += y + Y; a[D + 2] += z + Z;
+  }
+  for (let k = 0; k < a.length; k += 3) {
+    const l = Math.sqrt(a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2]) || 1;
+    a[k] /= l; a[k + 1] /= l; a[k + 2] /= l;
+  }
+  // 継ぎ目と、上面の中心の点をなめらかにする
   const last = seg * n * 3;
   for (let i = 0; i < n * 3; i++) a[i] = a[last + i] = (a[i] + a[last + i]) / 2;
   let x = 0, y = 0, z = 0;
   for (let i = 0; i < seg; i++) { const k = (i * n + n - 1) * 3; x += a[k]; y += a[k + 1]; z += a[k + 2]; }
   const l = Math.hypot(x, y, z) || 1;
   for (let i = 0; i <= seg; i++) { const k = (i * n + n - 1) * 3; a[k] = x / l; a[k + 1] = y / l; a[k + 2] = z / l; }
+  geo.attributes.normal.needsUpdate = true;
 }

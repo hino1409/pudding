@@ -120,10 +120,14 @@ export class CaramelField {
       this.tex.needsUpdate = true;
       this.dirty = false;
     }
-    this.drops.forEach((d, i) => {
-      const r = d.on ? d.r : 0, k = 1 + Math.min(0.8, Math.abs(d.vy) * 0.06);
-      this.mesh.setMatrixAt(i, this.m.makeScale(r, r * k, r).setPosition(d.x, d.y, d.z));
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.pool.visible = this.any;
+    let n = 0; // 飛んでいる滴だけを描く
+    for (const { on, r, x, y, z, vy } of this.drops) {
+      if (!on) continue;
+      const k = 1 + Math.min(0.8, Math.abs(vy) * 0.06);
+      this.mesh.setMatrixAt(n++, this.m.makeScale(r, r * k, r).setPosition(x, y, z));
+    }
+    this.mesh.count = n;
+    if (n) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

@@ -11,7 +11,7 @@ export function createStage(renderer) {
   const sun = new THREE.DirectionalLight(0xffd9a8, 2);
   sun.position.set(-6, 12, 6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); // カメラが近いので影を細かく
+  sun.shadow.mapSize.set(1024, 1024); // 2048 と見分けがつかず、描画が速い
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
   scene.add(sun);
 
@@ -37,6 +37,9 @@ export function createStage(renderer) {
     new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 96),
     new THREE.MeshPhysicalMaterial({ color: 0xf4f1ec, roughness: 0.25, clearcoat: 0.6 }));
   plate.receiveShadow = true;
+  // 手前の物から先に描き、隠れて見えない机や皿を塗る手間を省く
+  plate.renderOrder = 1;
+  table.renderOrder = 2;
   scene.add(table, plate);
   return scene;
 }

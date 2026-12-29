@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { Game } from './game.js';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
@@ -74,6 +73,7 @@ function readInput() {
 const resize = () => game.resize(innerWidth, innerHeight);
 addEventListener('resize', resize);
 resize();
+renderer.compile(game.scene, game.camera); // 予告などが初めて出る瞬間に止まらないよう、先に準備しておく
 
 // 動作確認用：?debug を付けて開くと 1〜4 で各HP段階、0 で崩壊演出、5〜8 で次からの攻撃を固定（追尾・叩きつけ・すくい・フェイント）、9 で固定解除、P で2本目をすぐ登場させる、C でクリアの5秒前へ進める、window.game で状態を確認できる
 if (new URLSearchParams(location.search).has('debug')) {
@@ -84,15 +84,24 @@ if (new URLSearchParams(location.search).has('debug')) {
   addEventListener('keydown', e => { if (e.code in HP && !e.repeat) game.debugHp(HP[e.code]); });
 }
 
-let last = performance.now(), acc = 0;
+// 最初の画面が出てから音を準備する。失敗しても、STARTを押した時にもう一度試す
+setTimeout(() => { try { game.sound.prepare(); } catch { /* 後で試す */ } }, 150);
+
+let last = performance.now(), acc = 0, shown = 0;
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
-  acc += dt;
+  let dt = Math.min(0.1, Math.max(0, now - last) / 1000);
   last = now;
-  while (acc >= CFG.step) {
+  // 約60Hzの画面では必ず1コマに1歩進める。わずかなずれがたまって、時々2歩進むかくつきを防ぐ
+  if (Math.abs(dt - CFG.step) < 0.0005) dt = CFG.step;
+  acc += dt;
+  shown += dt;
+  if (acc < CFG.step - 1e-9) return; // 120Hzなどの画面で、同じ場面を2度描かない
+  if (game.state === 'playing') game.quality.frame(shown);
+  while (acc >= CFG.step - 1e-9) {
     game.update(CFG.step, readInput());
     jump = false;
     acc -= CFG.step;
   }
-  game.render(dt);
+  game.render(shown);
+  shown = 0;
 });
