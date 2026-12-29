@@ -1,0 +1,42 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { CFG } from './config.js';
+
+export function createStage(renderer) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x3a2318);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+
+  const sun = new THREE.DirectionalLight(0xffd9a8, 2);
+  sun.position.set(-6, 12, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); // カメラが近いので影を細かく
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 });
+  scene.add(sun);
+
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6b3f22';
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = i % 2 ? '#8a562f55' : '#3d211055';
+    g.fillRect(Math.random() * 512, Math.random() * 512, 60 + Math.random() * 240, 1 + Math.random() * 3);
+  }
+  const wood = new THREE.CanvasTexture(c);
+  wood.colorSpace = THREE.SRGBColorSpace;
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.6 }));
+  table.rotation.x = -Math.PI / 2;
+  table.position.y = -0.31;
+  table.receiveShadow = true;
+
+  const R = CFG.plateRadius;
+  const profile = [[0, -0.3], [R - 1, -0.3], [R + 0.6, 0.1], [R + 0.8, 0.35], [R + 0.55, 0.4], [R + 0.1, 0.08], [R - 0.2, 0], [0, 0]];
+  const plate = new THREE.Mesh(
+    new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(...p)), 96),
+    new THREE.MeshPhysicalMaterial({ color: 0xf4f1ec, roughness: 0.25, clearcoat: 0.6 }));
+  plate.receiveShadow = true;
+  scene.add(table, plate);
+  return scene;
+}
